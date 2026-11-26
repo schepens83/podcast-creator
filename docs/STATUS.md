@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-07-09_
+_Last updated: 2026-11-26_
 
 Snapshot for anyone (human or agent) picking this repo up cold. What it is
 and how to use it: [README](../README.md). Why it's built this way:
@@ -53,8 +53,15 @@ tools are designed to be discoverable by an agent unaided.
   (before pcommon, ID3 tagging, and idempotency were added). It's kept as
   a Python teaching doc; the chunk/render/concat core it explains is still
   accurate.
+- **TTS moved off OpenAI (2026-11-26).** `tts` now renders with ElevenLabs v3
+  (`elevenlabs/eleven-v3`, default voice `george`) through OpenRouter's
+  OpenAI-compatible speech endpoint, so the owner could drop the OpenAI
+  account. `--instructions`/`--instructions-file` are gone (v3 ignores
+  free-text style; use inline audio tags such as `[thoughtful]`); `--speed`
+  (0.7–1.2) is new. `prompts/rewrite_for_voice.md` still names
+  gpt-4o-mini-tts; its advice is engine-neutral.
 - **Secrets** are env vars with `*_FILE` fallbacks (`pcommon.get_secret`):
-  `OPENAI_API_KEY` (tts), `ANTHROPIC_API_KEY` (headless claude),
+  `OPENROUTER_API_KEY` (tts), `ANTHROPIC_API_KEY` (headless claude),
   `SCHEPENS_API_TOKEN` (publish). Preflight fails fast, naming the missing
   variable, before any paid work.
 

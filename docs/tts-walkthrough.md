@@ -7,6 +7,11 @@
 > to override). The core logic explained here — chunk splitting,
 > `render_chunk`, `concat_mp3s`, and the overall control flow — is still
 > accurate. Kept as a Python teaching doc, not as a spec.
+>
+> **Note (2026-11):** the model is now ElevenLabs v3 through OpenRouter
+> (`base_url` set on the same `OpenAI` client, key `OPENROUTER_API_KEY`),
+> and `--instructions` was replaced by `--speed`. Read "gpt-4o-mini-tts"
+> below as "the TTS model".
 
 This is a top-to-bottom tour of `tts.py`, a small command-line script that turns a text file into an MP3 by calling OpenAI's `gpt-4o-mini-tts` model. It assumes you already program but haven't spent much time in Python.
 

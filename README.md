@@ -4,7 +4,7 @@ Three small tools for turning books into a personal podcast:
 
 | Command | What it does |
 | --- | --- |
-| `tts` | Render a markdown/text script to MP3 via OpenAI `gpt-4o-mini-tts`. |
+| `tts` | Render a markdown/text script to MP3 via ElevenLabs v3 on OpenRouter. |
 | `podcastify` | Full pipeline: book → spoken-monologue summary → MP3 → uploaded episode. |
 | `publish-to-schepens` | Upload an MP3 (or YouTube URL) to schepens.cc/podcast. |
 
@@ -66,12 +66,14 @@ and the cloud invocation — so an agent can discover how to use it unaided.
 
 - **Python 3.10+**
 - **[uv](https://docs.astral.sh/uv/)** — installer/runner.
-- **OpenAI API key** with billing — TTS is not covered by ChatGPT Plus/Pro.
-  Set `OPENAI_API_KEY` in your shell. Pricing: ~$0.60 per 1M input chars
-  (a 30-min episode is well under a cent).
+- **OpenRouter API key** with credit — `tts` renders through OpenRouter's
+  speech endpoint with ElevenLabs v3 (`elevenlabs/eleven-v3`). Set
+  `OPENROUTER_API_KEY` in your shell. The `openai` Python package is only the
+  client (OpenRouter speaks the same API); no OpenAI account is needed.
+  ElevenLabs is priced per character; check the current rate on OpenRouter.
 
 > **Secrets:** every key below is read from the environment, each with a
-> `*_FILE` fallback — e.g. `OPENAI_API_KEY` **or** `OPENAI_API_KEY_FILE=/run/secrets/openai`.
+> `*_FILE` fallback — e.g. `OPENROUTER_API_KEY` **or** `OPENROUTER_API_KEY_FILE=/run/secrets/openrouter`.
 > The `*_FILE` form reads the secret from a mounted file so it never appears in
 > the process environment / `docker inspect`. Never commit keys to the repo
 > (private or not). See [Running in the cloud](#running-in-the-cloud-digitalocean--kamal).
@@ -146,11 +148,16 @@ automatically after any `.py`/`pyproject.toml` edit.
 
 (`-e` editable installs also work: `uv tool install -e .`.)
 
-Set your OpenAI key (add to `~/.bashrc` to persist):
+Set your OpenRouter key (add to `~/.bashrc` to persist):
 
 ```bash
-export OPENAI_API_KEY=sk-...
+export OPENROUTER_API_KEY=sk-or-...
 ```
+
+Voices: `--voice george` (default) or any of OpenRouter's ElevenLabs voices
+(sarah, adam, alice, brian, daniel, laura, roger, will, …); `--speed` takes
+0.7–1.2. ElevenLabs v3 takes no free-text style instructions: the voice sets
+the tone, and inline audio tags in the script (e.g. `[thoughtful]`) steer it.
 
 ## Running in the cloud (DigitalOcean + Kamal)
 
@@ -177,7 +184,7 @@ server — the gitignored Kamal secrets file, injected into each container as en
 
    ```bash
    # .kamal/secrets  (NOT committed)
-   OPENAI_API_KEY=$OPENAI_API_KEY
+   OPENROUTER_API_KEY=$OPENROUTER_API_KEY
    ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY
    SCHEPENS_API_TOKEN=$SCHEPENS_API_TOKEN
    ```
@@ -187,7 +194,7 @@ server — the gitignored Kamal secrets file, injected into each container as en
    ```yaml
    env:
      secret:
-       - OPENAI_API_KEY
+       - OPENROUTER_API_KEY
        - ANTHROPIC_API_KEY
        - SCHEPENS_API_TOKEN
    ```
