@@ -164,6 +164,10 @@ def main() -> int:
     ap.add_argument("-o", "--output", type=Path, help="Output mp3 path (default: output/<script-stem>.mp3)")
     ap.add_argument("--voice", default=DEFAULT_VOICE, help=f"Voice name (default: {DEFAULT_VOICE})")
     ap.add_argument("--speed", type=float, default=1.0, help="Speaking speed, 0.7-1.2 (default: 1.0)")
+    # Kept so existing callers (scripts, routine prompts) don't break: ElevenLabs
+    # v3 has no free-text style parameter, so these are accepted and ignored.
+    ap.add_argument("--instructions", help=argparse.SUPPRESS)
+    ap.add_argument("--instructions-file", type=Path, help=argparse.SUPPRESS)
     ap.add_argument("--title", help="Episode title -> embedded as an ID3 tag (the server reads it)")
     ap.add_argument("--description", help="Episode description -> embedded as an ID3 comment tag")
     ap.add_argument("--date", help="Episode date (e.g. 2026-06-26) -> embedded as an ID3 date tag")
@@ -187,6 +191,8 @@ def main() -> int:
     # Fail fast before doing any paid work. ffmpeg is needed for chunked scripts
     # and for ID3 tagging.
     preflight(secrets=["OPENROUTER_API_KEY"])
+    if args.instructions or args.instructions_file:
+        print("note: --instructions is ignored; ElevenLabs v3 takes tone from the voice and inline audio tags", file=sys.stderr)
     if not 0.7 <= args.speed <= 1.2:
         print("error: --speed must be between 0.7 and 1.2", file=sys.stderr)
         return 1

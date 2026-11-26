@@ -56,7 +56,7 @@ tools are designed to be discoverable by an agent unaided.
 - **TTS moved off OpenAI (2026-11-26).** `tts` now renders with ElevenLabs v3
   (`elevenlabs/eleven-v3`, default voice `george`) through OpenRouter's
   OpenAI-compatible speech endpoint, so the owner could drop the OpenAI
-  account. `--instructions`/`--instructions-file` are gone (v3 ignores
+  account. `--instructions`/`--instructions-file` are still accepted but ignored, with a note (v3 ignores
   free-text style; use inline audio tags such as `[thoughtful]`); `--speed`
   (0.7–1.2) is new. `prompts/rewrite_for_voice.md` still names
   gpt-4o-mini-tts; its advice is engine-neutral.
