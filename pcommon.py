@@ -4,7 +4,7 @@ The three commands form one chain, and each stage is independently runnable
 and idempotent:
 
     source(.epub/.pdf/.md) --[podcastify: summarize via claude/codex]--> script.md
-    script.md              --[tts: render via OpenAI gpt-4o-mini-tts]--> episode.mp3
+    script.md              --[tts: render via ElevenLabs v3 on OpenRouter]--> episode.mp3
     episode.mp3            --[publish-to-schepens]-------------------> schepens.cc/podcast
 
 This module is bundled into the wheel (see pyproject `only-include`) so all
@@ -38,7 +38,7 @@ overwrite an episode.
 
 SECRETS are read from the environment, each with a *_FILE fallback (read the
 secret from the file at that path -- Docker/Kamal mounted-secret convention):
-  OPENAI_API_KEY      tts / podcastify render stage
+  OPENROUTER_API_KEY  tts / podcastify render stage
   ANTHROPIC_API_KEY   podcastify summarize stage (claude/codex CLI, headless)
   SCHEPENS_API_TOKEN  publish-to-schepens
 

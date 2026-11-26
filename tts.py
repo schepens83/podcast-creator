@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """tts -- stage 2 of the podcast-creator chain: render a script to an MP3.
 
-Renders a markdown/text script to an MP3 using OpenAI's gpt-4o-mini-tts. The
+Renders a markdown/text script to an MP3 using ElevenLabs v3 through OpenRouter. The
 input is a spoken-monologue script (produced by podcastify's summarize stage /
 the podcast-summary skill); the output mp3 is consumed by publish-to-schepens.
 
 Usage:
     tts script.md
-    tts script.md --voice ash --instructions "Thoughtful, slow."
+    tts script.md --voice george
     tts script.md -o output/my_name.mp3
     tts script.md --title "Return to the Little Kingdom" --description "Apple's founding."
 
-Reads OPENAI_API_KEY from the environment (or OPENAI_API_KEY_FILE). Splits long
-scripts on paragraph (then sentence) boundaries to stay under the 4096-character
-per-request limit, renders each chunk, and concatenates with ffmpeg. Any
+Reads OPENROUTER_API_KEY from the environment (or OPENROUTER_API_KEY_FILE). The
+OpenAI SDK is only the client: OpenRouter's speech endpoint speaks the same API,
+so no OpenAI account is involved. Splits long scripts on paragraph (then
+sentence) boundaries to stay under the 5000-character per-request limit,
+renders each chunk, and concatenates with ffmpeg. Any
 --title/--description/--date is embedded as ID3 tags, which the podcast server
 reads automatically.
 """
@@ -31,15 +33,14 @@ from openai import OpenAI
 
 from pcommon import CHAIN_HELP, get_secret, preflight
 
-MODEL = "gpt-4o-mini-tts"
-CHUNK_LIMIT = 4000  # leave a little headroom under the 4096 ceiling
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+MODEL = "elevenlabs/eleven-v3"
+CHUNK_LIMIT = 4000  # headroom under ElevenLabs v3's 5000-character ceiling
 
-DEFAULT_VOICE = "ash"
-DEFAULT_INSTRUCTIONS = (
-    "Warm, conversational podcast host. Natural pacing with light pauses "
-    "between ideas. Slightly amused, thoughtful — not performative. Slow "
-    "down on technical terms."
-)
+# OpenRouter's ElevenLabs voices: george, sarah, adam, alice, bella, bill, brian,
+# callum, charlie, chris, daniel, eric, harry, jessica, laura, liam, lily,
+# matilda, river, roger, will. George is a warm, steady narrator.
+DEFAULT_VOICE = "george"
 
 
 def split_into_chunks(text: str, limit: int = CHUNK_LIMIT) -> list[str]:
@@ -91,12 +92,14 @@ def split_into_chunks(text: str, limit: int = CHUNK_LIMIT) -> list[str]:
     return chunks
 
 
-def render_chunk(client: OpenAI, text: str, out_path: Path, voice: str, instructions: str) -> None:
+def render_chunk(client: OpenAI, text: str, out_path: Path, voice: str, speed: float) -> None:
+    # ElevenLabs v3 takes no free-text style instructions: the voice carries the
+    # tone, and inline audio tags in the script (e.g. [thoughtful]) steer it.
     with client.audio.speech.with_streaming_response.create(
         model=MODEL,
         voice=voice,
         input=text,
-        instructions=instructions,
+        speed=speed,
         response_format="mp3",
     ) as response:
         response.stream_to_file(out_path)
@@ -160,8 +163,7 @@ def main() -> int:
     ap.add_argument("script", type=Path, help="Path to the input script (.md/.txt)")
     ap.add_argument("-o", "--output", type=Path, help="Output mp3 path (default: output/<script-stem>.mp3)")
     ap.add_argument("--voice", default=DEFAULT_VOICE, help=f"Voice name (default: {DEFAULT_VOICE})")
-    ap.add_argument("--instructions", default=DEFAULT_INSTRUCTIONS, help="Steering instructions for tone/pacing")
-    ap.add_argument("--instructions-file", type=Path, help="Read instructions from a file (overrides --instructions)")
+    ap.add_argument("--speed", type=float, default=1.0, help="Speaking speed, 0.7-1.2 (default: 1.0)")
     ap.add_argument("--title", help="Episode title -> embedded as an ID3 tag (the server reads it)")
     ap.add_argument("--description", help="Episode description -> embedded as an ID3 comment tag")
     ap.add_argument("--date", help="Episode date (e.g. 2026-06-26) -> embedded as an ID3 date tag")
@@ -184,9 +186,11 @@ def main() -> int:
 
     # Fail fast before doing any paid work. ffmpeg is needed for chunked scripts
     # and for ID3 tagging.
-    preflight(secrets=["OPENAI_API_KEY"])
+    preflight(secrets=["OPENROUTER_API_KEY"])
+    if not 0.7 <= args.speed <= 1.2:
+        print("error: --speed must be between 0.7 and 1.2", file=sys.stderr)
+        return 1
 
-    instructions = args.instructions_file.read_text().strip() if args.instructions_file else args.instructions
     text = args.script.read_text().strip()
     if not text:
         print("error: script is empty", file=sys.stderr)
@@ -202,16 +206,16 @@ def main() -> int:
     print(f"voice:  {args.voice}")
     print(f"output: {out_path}")
 
-    client = OpenAI(api_key=get_secret("OPENAI_API_KEY"))
+    client = OpenAI(api_key=get_secret("OPENROUTER_API_KEY"), base_url=OPENROUTER_BASE_URL)
 
     if len(chunks) == 1:
         if metadata:
             with tempfile.TemporaryDirectory() as tmp:
                 raw = Path(tmp) / "raw.mp3"
-                render_chunk(client, chunks[0], raw, args.voice, instructions)
+                render_chunk(client, chunks[0], raw, args.voice, args.speed)
                 tag_mp3(raw, out_path, metadata)
         else:
-            render_chunk(client, chunks[0], out_path, args.voice, instructions)
+            render_chunk(client, chunks[0], out_path, args.voice, args.speed)
         print("done.")
         return 0
 
@@ -220,7 +224,7 @@ def main() -> int:
         for i, chunk in enumerate(chunks, 1):
             part = Path(tmp) / f"part_{i:03d}.mp3"
             print(f"  [{i}/{len(chunks)}] rendering {len(chunk):,} chars...")
-            render_chunk(client, chunk, part, args.voice, instructions)
+            render_chunk(client, chunk, part, args.voice, args.speed)
             parts.append(part)
         print("  concatenating...")
         concat_mp3s(parts, out_path, metadata)

@@ -183,7 +183,7 @@ def main() -> int:
     if start <= SUMMARIZE <= end:
         preflight(binaries=[args.llm], secrets=(["ANTHROPIC_API_KEY"] if args.llm == "claude" else None))
     if start <= RENDER <= end:
-        preflight(secrets=["OPENAI_API_KEY"], binaries=["ffmpeg"])
+        preflight(secrets=["OPENROUTER_API_KEY"], binaries=["ffmpeg"])
     if start <= PUBLISH <= end:
         preflight(secrets=["SCHEPENS_API_TOKEN"])
 
